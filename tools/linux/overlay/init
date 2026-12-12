@@ -1,0 +1,30 @@
+#!/bin/sh
+export PATH=/usr/bin:/bin:/usr/sbin:/sbin
+export LC_ALL=C
+export HOME=/root
+
+fail() {
+    printf '\nBLOCKC_BOOT_ERROR:%s\n' "$1"
+    while :; do /bin/busybox sleep 60; done
+}
+
+/bin/busybox mount -t proc proc /proc || fail proc
+/bin/busybox mount -t sysfs sysfs /sys || fail sysfs
+/bin/busybox mount -t devtmpfs devtmpfs /dev || fail devtmpfs
+exec </dev/ttyS0 >/dev/ttyS0 2>&1
+/bin/busybox mkdir -p /dev/pts /tmp /run /mnt/blockc
+/bin/busybox mount -t devpts devpts /dev/pts || fail devpts
+/bin/busybox mount -t tmpfs -o size=32m,nosuid,nodev tmpfs /tmp || fail tmpfs
+/bin/busybox mount -t tmpfs -o size=4m,nosuid,nodev tmpfs /run || fail run
+/bin/busybox mount -t 9p -o trans=virtio,version=9p2000.L,cache=none host9p /mnt/blockc || fail '9p mount: kernel virtio/9p drivers required'
+[ -x /usr/bin/tcc ] || fail 'tcc missing'
+[ -r /usr/include/stdio.h ] || fail 'C headers missing'
+[ -r /usr/lib/crt1.o ] || fail 'libc startup objects missing'
+[ -r /usr/lib/tcc/libtcc1.a ] || fail 'tcc runtime missing'
+/usr/bin/tcc -v || fail 'tcc cannot run'
+/bin/busybox stty -echo icanon icrnl opost onlcr || fail stty
+cd /mnt/blockc || fail workspace
+export PS1='blockc# '
+export PS2='> '
+printf '\nBLOCKC_READY\n'
+exec /bin/busybox setsid /bin/busybox cttyhack /bin/sh -i

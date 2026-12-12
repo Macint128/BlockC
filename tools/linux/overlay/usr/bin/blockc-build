@@ -1,0 +1,50 @@
+#!/bin/sh
+# Only a hex nonce reaches the shell. Source remains /mnt/blockc/main.c bytes.
+export PATH=/usr/bin:/bin:/usr/sbin:/sbin
+export LC_ALL=C
+nonce=${1-}
+[ "$#" -eq 1 ] || exit 2
+case "$nonce" in ''|*[!0-9a-f]*) exit 2 ;; esac
+[ "${#nonce}" -eq 32 ] || exit 2
+
+log=/tmp/blockc-build-$$.log
+clipped=/tmp/blockc-build-$$.out
+trap 'rm -f "$log" "$clipped"' EXIT
+printf '\nBLOCKC_BUILD_BEGIN:%s\n' "$nonce"
+rm -f /mnt/blockc/program
+(
+    ulimit -c 0
+    ulimit -t 20
+    ulimit -f 8192
+    /bin/busybox timeout -s KILL 20 /usr/bin/tcc /mnt/blockc/main.c -o /mnt/blockc/program -lm
+) >"$log" 2>&1
+status=$?
+
+if [ "$status" -eq 0 ]; then
+    if [ -s /mnt/blockc/program ]; then
+        printf 'BLOCKC_BUILD_COMPILED:%s\n' "$nonce"
+        chmod 755 /mnt/blockc/program
+        (
+            ulimit -c 0
+            ulimit -t 5
+            ulimit -f 8192
+            ulimit -v 65536
+            /bin/busybox timeout -s KILL 5 /mnt/blockc/program </dev/null
+        ) >>"$log" 2>&1
+        status=$?
+    else
+        printf '%s\n' 'tcc returned zero without an executable' >>"$log"
+        status=125
+    fi
+fi
+
+/bin/busybox head -c 65536 "$log" >"$clipped"
+if [ "$(/bin/busybox wc -c <"$log")" -gt 65536 ]; then
+    printf '\n[BlockC: output truncated at 65536 bytes]\n' >>"$clipped"
+fi
+# Base64 prevents compiler/program stdout from impersonating framing markers.
+# Each default BusyBox base64 line is 76 chars and independently decodable.
+/bin/busybox base64 "$clipped" | while IFS= read -r chunk; do
+    printf 'BLOCKC_BUILD_OUT:%s:%s\n' "$nonce" "$chunk"
+done
+printf 'BLOCKC_BUILD_END:%s:%s\n' "$nonce" "$status"

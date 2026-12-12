@@ -1,0 +1,104 @@
+name: BlockC iOS simulator (unsigned)
+
+# Deliberately manual: never schedules a billable EAS/Apple build.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CI: '1'
+  EXPO_PUBLIC_BLOCKC_URL: ${{ vars.EXPO_PUBLIC_BLOCKC_URL }}
+
+jobs:
+  web-bundle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.18.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.4'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blockc-web-for-ios-${{ github.run_id }}
+          path: dist/public
+          if-no-files-found: error
+          retention-days: 14
+
+  simulator:
+    needs: web-bundle
+    runs-on: macos-15
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.4'
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - name: Select macOS 15 supported Xcode
+        run: |
+          sudo xcode-select -s /Applications/Xcode_16.4.app/Contents/Developer
+          xcodebuild -version
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npx expo-doctor
+      - name: Export actual iOS JavaScript bundle
+        run: npx expo export --platform ios --output-dir dist
+      - name: Generate native iOS project
+        run: npx expo prebuild --platform ios --no-install
+      - name: Install CocoaPods
+        run: pod install --project-directory=ios
+      - name: Build Release simulator app without Apple signing
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -workspace ios/BlockC.xcworkspace \
+            -scheme BlockC \
+            -configuration Release \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/BlockCDerivedData" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            build 2>&1 | tee "$RUNNER_TEMP/blockc-xcodebuild.log"
+          APP="$RUNNER_TEMP/BlockCDerivedData/Build/Products/Release-iphonesimulator/BlockC.app"
+          test -d "$APP"
+          mkdir -p artifacts
+          ditto -c -k --sequesterRsrc --keepParent "$APP" artifacts/BlockC-simulator.app.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blockc-ios-simulator-${{ github.run_id }}
+          path: mobile/artifacts/BlockC-simulator.app.zip
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: blockc-ios-build-diagnostics-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/blockc-xcodebuild.log
+            mobile/ios/Podfile.lock
+            mobile/dist
+          if-no-files-found: warn
+          retention-days: 7

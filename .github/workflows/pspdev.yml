@@ -1,0 +1,52 @@
+name: BlockC PSP homebrew
+
+on:
+  push:
+    paths:
+      - 'examples/psp/**'
+      - 'tools/psp/**'
+      - '.github/workflows/pspdev.yml'
+  pull_request:
+    paths:
+      - 'examples/psp/**'
+      - 'tools/psp/**'
+      - '.github/workflows/pspdev.yml'
+  workflow_dispatch:
+    inputs:
+      source_b64:
+        description: 'Optional UTF-8 C source as strict base64, max 48 KiB decoded; empty builds sample'
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: psp-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-psp:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate decoder tests
+        run: python3 -m unittest discover -s tools/psp -p 'test_*.py' -v
+      - name: Prepare fixed source path
+        env:
+          SOURCE_B64: ${{ inputs.source_b64 || '' }}
+        run: python3 tools/psp/prepare_source.py
+      - name: Build with official PSPSDK Docker image
+        run: bash tools/psp/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blockc-psp-${{ github.run_id }}
+          path: |
+            examples/psp/EBOOT.PBP
+            examples/psp/blockc.elf
+          if-no-files-found: error
+          retention-days: 14

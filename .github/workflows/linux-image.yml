@@ -1,0 +1,55 @@
+name: Linux image
+
+# Deliberately manual: building a cross toolchain/kernel is expensive.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: blockc-linux-image-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      BLOCKC_LINUX_WORK: ${{ github.workspace }}/.linux-work
+      BLOCKC_LINUX_JOBS: '2'
+    steps:
+      - name: Check out recipe
+        uses: actions/checkout@v4
+      - name: Install Buildroot and headless guest test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential bash bc bison flex cpio gzip bzip2 xz-utils unzip \
+            rsync file wget curl patch perl python3 libncurses-dev libssl-dev \
+            qemu-system-x86
+      - name: Cache checksum-verified source downloads only
+        uses: actions/cache@v4
+        with:
+          path: .linux-work/downloads
+          key: linux-downloads-buildroot-2025.02.9-${{ hashFiles('tools/linux/**') }}
+          restore-keys: linux-downloads-buildroot-2025.02.9-
+      - name: Build i686 Linux initramfs and native TinyCC
+        run: bash tools/linux/build.sh "$GITHUB_WORKSPACE/linux-image"
+      - name: Exercise real guest compile, math, errors, exit code, and timeout
+        run: python3 tools/linux/smoke-test.py "$GITHUB_WORKSPACE/linux-image"
+      - name: Upload images, configs, source compliance bundle, and validation logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: blockc-linux-i686-buildroot-2025.02.9
+          path: linux-image/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Installation summary
+        if: success()
+        run: |
+          echo '### Linux guest image built and QEMU-tested' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Download the artifact and copy bzImage + rootfs.cpio.gz to client/public/linux/.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Verify SHA256SUMS; run the browser v86 validation described in docs/linux-build.md.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'This workflow does not publish a release or deploy the application.' >> "$GITHUB_STEP_SUMMARY"

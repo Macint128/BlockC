@@ -1,0 +1,10 @@
+config BR2_PACKAGE_BLOCKC_TCC
+	bool "TinyCC 0.9.27 (BlockC)"
+	depends on BR2_i386
+	depends on BR2_TOOLCHAIN_USES_MUSL
+	help
+	  Native i386 TinyCC with its runtime archive. Buildroot 2025.02.9
+	  has no built-in tcc package, so this external package builds the
+	  official release with the Buildroot cross compiler.
+
+	  https://bellard.org/tcc/

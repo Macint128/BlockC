@@ -1,0 +1,11 @@
+node_modules/
+.expo/
+dist/
+artifacts/
+ios/
+android/
+.env*
+!.env.example
+*.log
+*.ipa
+*.app

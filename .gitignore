@@ -121,3 +121,7 @@ mobile/dist/
 mobile/.expo-export/
 tools/linux/buildroot/
 tools/linux/output/
+
+# Keep browser build adapter source
+!client/src/build/
+!client/src/build/**

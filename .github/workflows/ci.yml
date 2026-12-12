@@ -1,0 +1,78 @@
+name: BlockC CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.18.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.4'
+          cache: pnpm
+      - name: Install locked web dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Check types
+        run: pnpm check
+      - name: Run tests
+        run: pnpm test
+      - name: Build web and server
+        run: pnpm build
+      - name: Compile Linux C example
+        run: |
+          clang -std=c11 -Wall -Wextra -Werror examples/linux/main.c -o /tmp/blockc-linux-example
+          /tmp/blockc-linux-example
+      - name: Test PSP input validation
+        run: python3 -m unittest discover -s tools/psp -p 'test_*.py' -v
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blockc-web-${{ github.sha }}
+          path: dist/public
+          if-no-files-found: error
+          retention-days: 14
+
+  mobile-js:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.4'
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npx expo-doctor
+      - run: npx expo export --platform ios --output-dir dist
+        env:
+          EXPO_PUBLIC_BLOCKC_URL: ${{ vars.EXPO_PUBLIC_BLOCKC_URL }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blockc-ios-js-${{ github.sha }}
+          path: mobile/dist
+          if-no-files-found: error
+          retention-days: 14
