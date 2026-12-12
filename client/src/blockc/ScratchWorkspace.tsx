@@ -275,7 +275,9 @@ export const ScratchWorkspace = forwardRef<
     });
     registerBlockC(Scratch);
     const ws = Scratch.inject(canvas.current, {
-      scratchTheme: Scratch.ScratchBlocksTheme.CLASSIC,
+      // makeTheme() already inherits Scratch's Classic theme. Passing both
+      // scratchTheme and theme makes Scratch Blocks initialize the renderer
+      // twice and can leave block styles undefined in production bundles.
       theme: makeTheme(),
       toolbox: createToolbox(latest.current.enabledExtensions),
       grid: { spacing: 24, length: 2, colour: "#303442", snap: false },
