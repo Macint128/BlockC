@@ -1,0 +1,101 @@
+.blockc-workspace {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: #171a22;
+  --colour-text: #fff;
+  --colour-workspace: #171a22;
+  --colour-toolbox: #1c202b;
+  --colour-toolboxText: #e9edf6;
+  --colour-toolboxHover: #30374b;
+  --colour-toolboxSelected: #30374b;
+  --colour-flyout: #202530;
+  --colour-scrollbar: #454c61;
+  --colour-textField: #ffffff;
+  --colour-textFieldText: #30364a;
+}
+.blockc-workspace-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.blockc-workspace .blocklySvg {
+  background: #171a22;
+  outline: none;
+}
+.blockc-workspace .blocklyMainBackground {
+  stroke: none;
+}
+.blockc-workspace .blocklyToolbox {
+  position: absolute;
+  background: #1c202b;
+  color: #eef2ff;
+  border-right: 1px solid #303442;
+}
+.blockc-workspace .blocklyToolboxDiv {
+  background: #1c202b;
+  color: #eef2ff;
+}
+.blockc-workspace .blocklyToolboxCategory {
+  padding: 5px 0;
+}
+.blockc-workspace .blocklyTreeLabel,
+.blockc-workspace .blocklyToolboxCategoryLabel {
+  color: #eef2ff;
+  font-size: 12px;
+  font-weight: 600;
+}
+.blockc-workspace .categoryBubble {
+  border-radius: 50%;
+  width: 12px;
+  height: 12px;
+}
+.blockc-workspace .blocklyText {
+  fill: #fff;
+  font-family: "Pretendard", "Noto Sans KR", Arial, sans-serif;
+}
+.blockc-workspace .blocklyEditableText > .blocklyText {
+  fill: #30364a;
+}
+.blockc-workspace .blocklyFlyoutBackground {
+  fill: #202530;
+  fill-opacity: 1;
+}
+.blockc-workspace .blocklyFlyoutLabelText {
+  fill: #d3d9eb;
+}
+.blockc-pointer-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 2;
+}
+.blockc-connector-valid {
+  stroke: #67e8f9;
+  fill: #67e8f9;
+  opacity: 0.9;
+}
+.blockc-connector-invalid {
+  stroke: #fb7185;
+  fill: #fb7185;
+  opacity: 0.8;
+}
+.blockc-workspace-error {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 16px;
+  padding: 10px 14px;
+  border: 1px solid #9f3348;
+  border-radius: 8px;
+  color: #ffd6dd;
+  background: #3a202b;
+  font-size: 12px;
+  z-index: 3;
+}

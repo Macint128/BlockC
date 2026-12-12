@@ -111,3 +111,13 @@ temp/
 
 # Manus version file (auto-generated, not part of source)
 client/public/__manus__/version.json
+
+# BlockC generated outputs
+.manus-logs/
+mobile/.expo/
+mobile/ios/
+mobile/android/
+mobile/dist/
+mobile/.expo-export/
+tools/linux/buildroot/
+tools/linux/output/
